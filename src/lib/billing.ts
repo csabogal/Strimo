@@ -1,93 +1,165 @@
 import { supabase } from './supabase'
-import { toast } from 'sonner'
+import { calculateEqualShareCOP, normalizeCOP } from './money'
+import { getRotationPayerIndex } from './rotation'
+import type { Database } from './database.types'
 
-export const generateMonthlyCharges = async (month: number, year: number) => {
-    try {
-        // 1. Check if charges already exist for this month/year? 
-        // Ideally we should warning or skip. For now, we trust the user triggers it once.
-        
-        // 2. Fetch all platforms
-        const { data: platforms, error: pError } = await supabase.from('platforms').select('*')
-        if (pError) throw pError
-        if (!platforms) return
+type PlatformRow = Database['public']['Tables']['platforms']['Row']
+type ChargeInsert = Database['public']['Tables']['charges']['Insert']
 
-        let generatedCount = 0
+export interface PlannedChargeItem {
+  platformId: string
+  platformName: string
+  memberId: string
+  memberName: string
+  amount: number
+  dueDate: string
+  strategy: 'equal' | 'rotation'
+}
 
-        for (const platform of platforms) {
-            // Get subscriptions
-            const { data: subs, error: sError } = await supabase
-                .from('member_subscriptions')
-                .select('*')
-                .eq('platform_id', platform.id)
-                .order('rotation_order', { ascending: true }) // Important for rotation
-            
-            if (sError || !subs || subs.length === 0) continue
+export interface MonthlyChargesPreview {
+  month: number
+  year: number
+  toCreate: PlannedChargeItem[]
+  skippedExistingCount: number
+  totalAmount: number
+}
 
-            const cycleDay = parseInt(platform.billing_cycle || '1')
-            // Get last day of the specific month (month is 1-indexed here, so using 'month' as index gives the 0th day of next month = last day of current)
-            const daysInCurrentMonth = new Date(year, month, 0).getDate()
-            const actualDay = Math.min(cycleDay, daysInCurrentMonth)
-            
-            const dueDate = new Date(year, month - 1, actualDay)
-            const dateStr = dueDate.toISOString().split('T')[0]
+const buildDueDateIso = (year: number, month: number, billingCycle: string | null): string => {
+  const cycleDay = Math.max(1, Math.min(31, Number.parseInt(billingCycle || '1', 10) || 1))
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const actualDay = Math.min(cycleDay, daysInMonth)
+  return `${year}-${String(month).padStart(2, '0')}-${String(actualDay).padStart(2, '0')}`
+}
 
-            if (platform.payment_strategy === 'equal') {
-                // Everyone gets a charge of share_cost
-                const share = platform.cost / subs.length
-                
-                const charges = subs.map(sub => ({
-                    member_id: sub.member_id,
-                    platform_id: platform.id,
-                    amount: share,
-                    month: month,
-                    year: year,
-                    due_date: dateStr,
-                    status: 'pending'
-                }))
+export const previewMonthlyCharges = async (month: number, year: number): Promise<MonthlyChargesPreview> => {
+  const [{ data: platforms, error: pError }, { data: subs, error: sError }, { data: existing, error: eError }] =
+    await Promise.all([
+      supabase.from('platforms').select('*').order('name'),
+      supabase
+        .from('member_subscriptions')
+        .select('platform_id, member_id, rotation_order, members(name)')
+        .order('rotation_order', { ascending: true }),
+      supabase
+        .from('charges')
+        .select('platform_id, member_id')
+        .eq('month', month)
+        .eq('year', year),
+    ])
 
-                const { error: cError } = await supabase.from('charges').insert(charges)
-                if (cError) console.error(`Error charging for ${platform.name}:`, cError)
-                else generatedCount += charges.length
+  if (pError) throw pError
+  if (sError) throw sError
+  if (eError) throw eError
 
-            } else if (platform.payment_strategy === 'rotation') {
-                // Determine who pays.
-                // Logic: (month_index) % total_subs
-                // Ideally rotation_order is 1, 2, 3...
-                // We use (month + (year * 12)) to get a monotonic month index? 
-                // Or just keep it simple: month % subs.length (if orders are sequential).
-                
-                // Let's use robust modulo on the subscriptions array index.
-                // We trust 'subs' is ordered by 'rotation_order'.
-                // Index to pay = (current_global_month_index) % subs.length
-                // current_global_month_index = (year * 12) + (month - 1)
-                
-                const globalMonthIndex = (year * 12) + (month - 1)
-                const payerIndex = globalMonthIndex % subs.length
-                const payerSub = subs[payerIndex]
+  const existingPairs = new Set(
+    (existing ?? [])
+      .filter((c) => c.platform_id && c.member_id)
+      .map((c) => `${c.platform_id}:${c.member_id}`),
+  )
 
-                if (payerSub) {
-                     const charge = {
-                        member_id: payerSub.member_id,
-                        platform_id: platform.id,
-                        amount: platform.cost,
-                        month: month,
-                        year: year,
-                        due_date: dateStr,
-                        status: 'pending'
-                     }
-                     const { error: cError } = await supabase.from('charges').insert(charge)
-                     if (cError) console.error(`Error charging for ${platform.name}:`, cError)
-                     else generatedCount++
-                }
-            }
+  const subsByPlatform = new Map<
+    string,
+    { platform_id: string; member_id: string; rotation_order: number | null; memberName: string }[]
+  >()
+
+  for (const sub of subs ?? []) {
+    const memberObj = sub.members as unknown as { name?: string } | null
+    const list = subsByPlatform.get(sub.platform_id) ?? []
+    list.push({
+      platform_id: sub.platform_id,
+      member_id: sub.member_id,
+      rotation_order: sub.rotation_order,
+      memberName: memberObj?.name ?? 'Miembro',
+    })
+    subsByPlatform.set(sub.platform_id, list)
+  }
+
+  const toCreate: PlannedChargeItem[] = []
+  let skippedExistingCount = 0
+
+  for (const platform of (platforms ?? []) as PlatformRow[]) {
+    const platformSubs = subsByPlatform.get(platform.id) ?? []
+    if (platformSubs.length === 0) continue
+
+    const dueDate = buildDueDateIso(year, month, platform.billing_cycle)
+    const strategy = platform.payment_strategy === 'rotation' ? 'rotation' : 'equal'
+
+    if (strategy === 'equal') {
+      const share = calculateEqualShareCOP(Number(platform.cost), platformSubs.length)
+      for (const sub of platformSubs) {
+        const key = `${platform.id}:${sub.member_id}`
+        if (existingPairs.has(key)) {
+          skippedExistingCount++
+          continue
         }
+        toCreate.push({
+          platformId: platform.id,
+          platformName: platform.name,
+          memberId: sub.member_id,
+          memberName: sub.memberName,
+          amount: share,
+          dueDate,
+          strategy: 'equal',
+        })
+      }
+    } else {
+      const payerIndex = getRotationPayerIndex(year, month, platformSubs.length)
+      const payerSub = platformSubs[payerIndex]
+      if (!payerSub) continue
 
-        toast.success(`Generados ${generatedCount} cobros para ${month}/${year}`)
-        return true
+      const key = `${platform.id}:${payerSub.member_id}`
+      if (existingPairs.has(key)) {
+        skippedExistingCount++
+        continue
+      }
 
-    } catch (error: any) {
-        console.error('Error generating charges:', error)
-        toast.error('Error generando cobros: ' + error.message)
-        return false
+      toCreate.push({
+        platformId: platform.id,
+        platformName: platform.name,
+        memberId: payerSub.member_id,
+        memberName: payerSub.memberName,
+        amount: normalizeCOP(Number(platform.cost)),
+        dueDate,
+        strategy: 'rotation',
+      })
     }
+  }
+
+  const totalAmount = toCreate.reduce((sum, item) => sum + item.amount, 0)
+
+  return {
+    month,
+    year,
+    toCreate,
+    skippedExistingCount,
+    totalAmount,
+  }
+}
+
+export const generateMonthlyCharges = async (
+  month: number,
+  year: number,
+): Promise<{ created: number; skipped: number }> => {
+  const preview = await previewMonthlyCharges(month, year)
+
+  if (preview.toCreate.length === 0) {
+    return { created: 0, skipped: preview.skippedExistingCount }
+  }
+
+  const payload: ChargeInsert[] = preview.toCreate.map((item) => ({
+    member_id: item.memberId,
+    platform_id: item.platformId,
+    amount: item.amount,
+    month,
+    year,
+    due_date: item.dueDate,
+    status: 'pending',
+  }))
+
+  const { error } = await supabase.from('charges').insert(payload)
+  if (error) throw error
+
+  return {
+    created: payload.length,
+    skipped: preview.skippedExistingCount,
+  }
 }

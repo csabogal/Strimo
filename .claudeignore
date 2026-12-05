@@ -1,0 +1,18 @@
+# .claudeignore — Strimo (SaaS React 19 / Supabase)
+# Optimización de tokens para frontend y build Vite
+
+node_modules/
+dist/
+build/
+package-lock.json
+.cache/
+
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+
+# Logs y temporales
+*.log
+*.sqlite
+*.db

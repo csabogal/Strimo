@@ -12,6 +12,7 @@ Strimo es un SaaS para gestionar suscripciones compartidas (Netflix, Spotify, HB
 npm run dev      # Servidor de desarrollo Vite con HMR (http://localhost:5173)
 npm run build    # Compilación TypeScript + build producción
 npm run lint     # Ejecutar ESLint
+npm run test     # Ejecutar tests unitarios con Vitest
 npm run preview  # Vista previa del build de producción
 ```
 
@@ -26,8 +27,9 @@ npm run preview  # Vista previa del build de producción
 | **Estado** | TanStack React Query | 5.90.17 |
 | **Routing** | React Router DOM | 7.12.0 |
 | **Formularios** | React Hook Form | 7.71.1 |
-| **Backend** | Supabase (PostgreSQL + Auth + Edge Functions) | 2.90.1 |
-| **IA** | Groq SDK (LLaMA 3.3-70B) | 0.37.0 |
+| **Backend** | Supabase (PostgreSQL + Auth + Edge Functions + Storage) | 2.90.1 |
+| **IA** | Groq REST API en Edge Functions (LLaMA 3.3-70B) | - |
+| **Testing** | Vitest | 3.2.4 |
 | **Email** | Resend API (dominio: strimoapp.site) | - |
 | **Animaciones** | Framer Motion | 12.26.2 |
 | **Iconos** | Lucide React | 0.562.0 |
@@ -45,35 +47,54 @@ src/
 │   ├── ui/
 │   │   ├── Button.tsx             # Botón con variantes (primary, secondary, danger, ghost, outline)
 │   │   ├── Input.tsx              # Input con label y estados de error
-│   │   └── Modal.tsx              # Modal animado con Framer Motion
+│   │   ├── Modal.tsx              # Modal animado con Framer Motion (sizes md, lg, xl)
+│   │   ├── BrandSplash.tsx        # Pantalla de carga con identidad Strimo
+│   │   └── Skeleton.tsx           # Skeletons con shimmer índigo
 │   ├── forms/
 │   │   ├── MemberForm.tsx         # Formulario crear/editar miembros
 │   │   └── PlatformForm.tsx       # Formulario crear/editar plataformas
 │   ├── Layout.tsx                 # Sidebar desktop + bottom nav mobile + firma desarrollador
 │   ├── ProtectedRoute.tsx         # Guard de autenticación
+│   ├── OnboardingAIModal.tsx      # Onboarding por texto libre con Groq AI
+│   ├── PaymentHistoryModal.tsx    # Historial completo filtrable por miembro/plataforma/período
 │   └── PlatformMembersModal.tsx   # Modal gestión miembros por plataforma
-├── pages/
+├── pages/                         # Cargadas con React.lazy en App.tsx
 │   ├── Login.tsx                  # Autenticación email/password
-│   ├── Dashboard.tsx              # Cobros, pagos, recordatorios IA
+│   ├── Dashboard.tsx              # Métricas, ahorro grupal, pagos por verificar, cobros e historial
 │   ├── Members.tsx                # CRUD miembros
-│   └── Platforms.tsx              # CRUD plataformas
+│   ├── Platforms.tsx              # CRUD plataformas y turno rotativo actual/siguiente
+│   ├── Settings.tsx               # Configuración Bre-B, QR Storage y prueba de correo
+│   └── PayPage.tsx                # Vista pública /pagar/:token (Bre-B, QR, ahorro, "Ya pagué", historial)
 ├── providers/
 │   └── AuthProvider.tsx           # Contexto Supabase Auth
 ├── lib/
 │   ├── supabase.ts                # Cliente Supabase tipado
 │   ├── database.types.ts          # Tipos auto-generados de Supabase
-│   ├── billing.ts                 # Lógica generación de cobros (equal/rotation)
-│   ├── emailTemplate.ts           # Plantilla HTML premium para emails
-│   └── whatsappTemplate.ts        # Formato mensajes WhatsApp con emojis
-├── hooks/                         # Hooks personalizados (futuro)
+│   ├── money.ts                   # Redondeo COP múltiplo de 100, ahorro mensual y formateo
+│   ├── rotation.ts                # Calendario de turnos rotativos por mes/año
+│   ├── paymentLinks.ts            # Generación de enlaces /pagar/:token
+│   ├── idempotency.ts             # Generación de Idempotency-Key y firma estable de payload
+│   ├── billing.ts                 # Vista previa y generación idempotente de cobros
+│   └── whatsappTemplate.ts        # Formato mensajes WhatsApp con llave Bre-B y QR
+├── hooks/
+│   ├── useAuth.ts                 # Hook de autenticación
+│   ├── useTheme.ts                # Toggle Light/Dark con View Transitions (naruto4.png)
+│   └── useUserSettings.ts         # Configuración de cobro Bre-B y subida de QR
 ├── assets/                        # Assets estáticos
 ├── App.tsx                        # Router principal
 ├── main.tsx                       # Entry point
 └── index.css                      # Imports Tailwind
 
 supabase/
+├── migrations/                        # Migraciones multi-tenant, redondeo COP, comprobantes e idempotencia
 └── functions/
-    └── process-reminders/         # Edge Function recordatorios automáticos
+    ├── process-reminders/             # Recordatorios automáticos + tono por historial + Bre-B/QR
+    │   └── index.ts
+    ├── generate-group-reminder/       # Resumen grupal e individual WhatsApp con tono adaptativo Groq
+    │   └── index.ts
+    ├── submit-payment-proof/          # Reporte "Ya pagué" + Idempotency-Key + aviso email al admin
+    │   └── index.ts
+    └── ai-onboarding/                 # Parser de texto libre con Groq para onboarding en 1 clic
         └── index.ts
 
 Archivos raíz:
@@ -88,19 +109,24 @@ Archivos raíz:
 
 | Tabla | Campos Principales | Descripción |
 |-------|-------------------|-------------|
-| **members** | id, name, email, phone, avatar_url, active, created_at | Perfiles de personas del grupo |
-| **platforms** | id, name, cost, billing_cycle, payment_strategy, icon_url, total_slots, active_slots, created_at | Servicios de streaming |
-| **member_subscriptions** | id, member_id, platform_id, rotation_order, share_cost, created_at | Relación N:N miembro-plataforma |
-| **charges** | id, member_id, platform_id, amount, month, year, due_date, status, last_reminder_at, last_reminder_type, created_at | Cobros mensuales |
-| **payment_history** | id, charge_id, amount_paid, payment_date, method, notes, created_at | Historial de pagos completados |
+| **members** | id, user_id, name, email, phone, avatar_url, active, created_at | Perfiles de personas del grupo |
+| **platforms** | id, user_id, name, cost, billing_cycle, payment_strategy, icon_url, total_slots, active_slots, created_at | Servicios de streaming |
+| **member_subscriptions** | id, user_id, member_id, platform_id, rotation_order, share_cost, created_at | Relación N:N miembro-plataforma |
+| **charges** | id, user_id, member_id, platform_id, amount, month, year, due_date, status, last_reminder_at, last_reminder_type, created_at | Cobros mensuales |
+| **payment_history** | id, user_id, charge_id, amount_paid, payment_date, method, notes, created_at | Historial de pagos completados |
+| **user_settings** | user_id, display_name, breb_key, qr_image_url, updated_at | Llave Bre-B y QR de cada usuario |
+| **payment_links** | id, token, user_id, member_id, charge_ids, expires_at, created_at | Enlaces públicos temporales `/pagar/:token` |
+| **payment_proofs** | id, user_id, member_id, payment_link_id, charge_ids, expected_amount, reference_text, proof_image_path, status | Reportes de pago enviados desde `/pagar/:token` |
+| **idempotency_keys** | scope, idempotency_key, user_id, request_hash, response_status, response_body | Control de idempotencia SHA-256 para pagos y reportes |
+
+Todas las tablas operan bajo **RLS estricto multi-tenant** (`auth.uid() = user_id`).
 
 ### Estrategias de Cobro
 
 **Equal (Equitativo):**
 ```typescript
-share = platform.cost / subscribers.length
-// Cada miembro paga su parte proporcional
-// Se recalcula al agregar/quitar miembros
+share = Math.ceil((platform.cost / subscribers.length) / 100) * 100
+// Cada miembro paga su cuota entera redondeada hacia arriba por múltiplo de $100 COP
 ```
 
 **Rotation (Rotación):**
@@ -114,11 +140,14 @@ payerIndex = globalMonthIndex % subscribers.length
 ### Query Keys (React Query)
 
 ```typescript
-['members']                    // Todos los miembros
-['platforms']                  // Todas las plataformas
-['charges', 'pending']         // Cobros pendientes
-['subscriptions', platformId]  // Suscripciones de una plataforma
-['payment_history']            // Historial de pagos recientes (últimos 5)
+['members']                         // Todos los miembros
+['platforms']                       // Todas las plataformas
+['charges', 'pending']              // Cobros pendientes
+['subscriptions', platformId]       // Suscripciones de una plataforma
+['payment_history']                 // Historial reciente (últimos 6)
+['payment_history', 'full']         // Historial completo (PaymentHistoryModal)
+['payment_proofs', 'pending_review']// Reportes de pago por verificar
+['public-payment', token]           // Detalle público /pagar/:token
 ```
 
 ### Integraciones API
@@ -126,7 +155,7 @@ payerIndex = globalMonthIndex % subscribers.length
 | Servicio | Uso | Endpoint |
 |----------|-----|----------|
 | **Supabase** | DB + Auth + Edge Functions | Configurado en `lib/supabase.ts` |
-| **Groq** | IA para mensajes personalizados (LLaMA 3.3-70B) | `https://api.groq.com/openai/v1/chat/completions` |
+| **Groq** | IA (`openai/gpt-oss-20b`) para onboarding, tono adaptativo y copy | `https://api.groq.com/openai/v1/chat/completions` |
 | **Resend** | Envío de emails desde `recordatorios@strimoapp.site` | `https://api.resend.com/emails` |
 | **WhatsApp** | Links directos (sin API key) | `https://api.whatsapp.com/send?phone={}&text={}` |
 
@@ -164,10 +193,9 @@ const { session, user, loading, signOut } = useAuth()
 
 Crear archivo `.env.local`:
 ```env
-# Requeridas
+# Requeridas en el cliente (NO exponer API keys de IA en el frontend)
 VITE_SUPABASE_URL=https://[proyecto].supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
-VITE_GROQ_API_KEY=gsk_...
 ```
 
 **Edge Function Secrets (configurar en Supabase Dashboard):**
@@ -175,6 +203,7 @@ VITE_GROQ_API_KEY=gsk_...
 GROQ_API_KEY
 RESEND_API_KEY
 SUPABASE_SERVICE_ROLE_KEY
+CRON_SECRET
 ```
 
 ## Rutas de la Aplicación
@@ -182,34 +211,31 @@ SUPABASE_SERVICE_ROLE_KEY
 | Ruta | Página | Acceso |
 |------|--------|--------|
 | `/login` | Login/Registro | Público |
+| `/pagar/:token` | Página pública de pago Bre-B y QR | Público |
 | `/` | Dashboard | Protegido |
 | `/members` | Gestión de miembros | Protegido |
 | `/platforms` | Gestión de plataformas | Protegido |
+| `/settings` | Configuración de llave Bre-B y QR | Protegido |
 | `*` | Redirect a `/` | Protegido |
 
 ## Diseño y Estilos
 
-- **Tema:** Dark mode fijo (`bg-[#0f172a]`, `bg-[#1e293b]`)
-- **Efectos:** Glassmorphism, blur gradients, backdrop-blur-xl
-- **Colores primarios:** Gradientes indigo/violet (`from-violet-600 to-indigo-600`)
+- **Tema:** Dual Light (`#f6f7fb`) / Dark (`#0a0b10`) con **Theme Toggle API** (View Transitions + máscara `public/img/naruto4.png`)
+- **Tipografía:** `Plus Jakarta Sans` (UI) + `JetBrains Mono` (`tabular-nums` en montos y fechas)
+- **Colores primarios:** Índigo financiero (`#4f46e5` / `#6366f1`)
 - **Colores de estado:** Emerald (success), Red (error), Amber (warning)
 - **Mobile-first:** Breakpoints `sm:` (640px), `md:` (768px), `lg:` (1024px)
 - **Touch targets:** Mínimo 44x44px en botones
-- **Tipografía:** Sistema default + Inter
 
 ## Edge Function: process-reminders
 
-**Lógica de recordatorios:**
-1. Agrupa cobros pendientes por miembro
-2. Determina tipo según fecha de vencimiento:
-   - `pre`: 5 días antes
-   - `due`: Día de vencimiento
-   - `overdue`: 5 días después
-   - `manual`: Trigger manual
-3. Genera mensaje IA con Groq (LLaMA 3.3-70B) en formato JSON
-4. Crea email HTML premium con tabla de cobros
-5. Envía via Resend desde `recordatorios@strimoapp.site`
-6. Actualiza `last_reminder_at` y `last_reminder_type`
+**Lógica de recordatorios (zona horaria `America/Bogota`):**
+1. Autenticación estricta vía `x-cron-secret` (modo cron) o JWT de usuario (modo manual / `test_self`).
+2. En modo cron los días **7 y 8**, genera automáticamente el cobro mensual de plataformas `rotation` si no existe y envía aviso `rotation_day7`.
+3. En modo cron, auto-crea los cobros mensuales de plataformas `equal` cuando faltan entre `0` y `10` días para su fecha de corte (5 días antes de activar `pre` en T-5), sin duplicar cobros existentes.
+4. Para `equal` y `rotation`, envía recordatorios `pre` (4-5 días antes, solo `equal`), `due` (día de corte) y `overdue` (5+ días vencido).
+5. Genera mensaje natural con Groq (`openai/gpt-oss-20b`, con fallback determinístico si Groq falla), adjunta enlace `/pagar/:token`, llave Bre-B y QR de `user_settings`.
+6. Envía via Resend desde `recordatorios@strimoapp.site` validando respuesta HTTP y actualizando `last_reminder_at` / `last_reminder_type`.
 
 **Endpoint:** POST con body `{ member_id?, charge_id? }`
 

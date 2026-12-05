@@ -8,7 +8,7 @@
 >
 > **Estado:** Live en [strimoapp.site](https://strimoapp.site/)
 >
-> **Última actualización:** Agosto 2026
+> **Última actualización:** Diciembre 2026
 
 ---
 
@@ -242,10 +242,10 @@ erDiagram
 | `charges` | Cobros mensuales | `status` (`pending`/`paid`), `due_date`, y `last_reminder_at`/`last_reminder_type` para control de recordatorios. |
 | `payment_history` | Historial de pagos | Un registro por cobro pagado, con método y notas. |
 
-**Seguridad:** todas las tablas tienen **Row Level Security (RLS)** habilitada con la política `Allow all for authenticated` (cualquier usuario autenticado puede leer/escribir — apropiado para uso interno de un grupo reducido).
+**Seguridad:** todas las tablas (`members`, `platforms`, `member_subscriptions`, `charges`, `payment_history`, `user_settings`, `payment_links`) operan con **Row Level Security (RLS) multi-tenant estricto** (`auth.uid() = user_id`). El acceso público para pagos funciona exclusivamente vía el RPC `get_public_payment_details(token)` (`SECURITY DEFINER`) sin exponer correos ni teléfonos.
 
-> [!IMPORTANT]
-> El archivo `src/lib/database.types.ts` (tipos auto-generados) está **desactualizado**: el tipo `charges` no incluye los campos `last_reminder_at` ni `last_reminder_type`, pese a que la Edge Function y el esquema SQL del README sí los usan. Conviene regenerar los tipos desde Supabase.
+> [!NOTE]
+> `src/lib/database.types.ts` fue regenerado en diciembre de 2026 desde Supabase e incluye todas las tablas, columnas (`user_id`, `last_reminder_at`, `last_reminder_type`) y RPCs (`get_public_payment_details`, `record_charges_payment`).
 
 ---
 

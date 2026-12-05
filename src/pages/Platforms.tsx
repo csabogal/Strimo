@@ -1,246 +1,324 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Pencil, Trash2, MonitorPlay, Users, RotateCw, Wallet } from 'lucide-react'
+import { Plus, Pencil, Trash2, MonitorPlay, Users, RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
+import { calculateEqualShareCOP, formatCOPPlain, normalizeCOP } from '../lib/money'
+import { getCurrentAndNextRotationPayer } from '../lib/rotation'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { PlatformForm } from '../components/forms/PlatformForm'
+import { PlatformMembersModal } from '../components/PlatformMembersModal'
+import { CardGridSkeleton } from '../components/ui/Skeleton'
 import type { Database } from '../lib/database.types'
 
 type Platform = Database['public']['Tables']['platforms']['Row']
+type PlatformInsert = Database['public']['Tables']['platforms']['Insert']
 
-import { PlatformMembersModal } from '../components/PlatformMembersModal'
+interface SubWithMember {
+  platform_id: string
+  member_id: string
+  rotation_order: number | null
+  members: { name: string } | null
+}
 
 export const Platforms = () => {
-    const queryClient = useQueryClient()
-    const [isModalOpen, setIsModalOpen] = useState(false)
-    const [isMembersModalOpen, setIsMembersModalOpen] = useState(false)
-    const [editingPlatform, setEditingPlatform] = useState<Platform | null>(null)
-    const [managingPlatform, setManagingPlatform] = useState<Platform | null>(null)
+  const queryClient = useQueryClient()
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingPlatform, setEditingPlatform] = useState<Platform | null>(null)
+  const [managingPlatform, setManagingPlatform] = useState<Platform | null>(null)
+  const [platformToDelete, setPlatformToDelete] = useState<Platform | null>(null)
 
-    const { data: platforms, isLoading } = useQuery({
-        queryKey: ['platforms'],
-        queryFn: async () => {
-            const { data, error } = await supabase
-                .from('platforms')
-                .select('*')
-                .order('name')
-            if (error) throw error
-            return data
-        }
-    })
+  const { data: platforms = [], isLoading } = useQuery({
+    queryKey: ['platforms'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('platforms').select('*').order('name')
+      if (error) throw error
+      return (data ?? []) as Platform[]
+    },
+  })
 
-    // Create
-    const createMutation = useMutation({
-        mutationFn: async (newPlatform: any) => {
-            const { error } = await supabase.from('platforms').insert(newPlatform)
-            if (error) throw error
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['platforms'] })
-            toast.success('Plataforma creada')
-            handleCloseModal()
-        },
-        onError: (err) => toast.error(err.message)
-    })
+  const { data: allSubs = [] } = useQuery({
+    queryKey: ['subscriptions', 'all-summary'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('member_subscriptions')
+        .select('platform_id, member_id, rotation_order, members(name)')
+        .order('rotation_order', { ascending: true })
+      if (error) throw error
+      return (data ?? []) as unknown as SubWithMember[]
+    },
+  })
 
-    // Update
-    const updateMutation = useMutation({
-        mutationFn: async (platform: any) => {
-            const { id, ...updates } = platform
-            const { error } = await supabase.from('platforms').update(updates).eq('id', id)
-            if (error) throw error
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['platforms'] })
-            toast.success('Plataforma actualizada')
-            handleCloseModal()
-        },
-        onError: (err) => toast.error(err.message)
-    })
-
-    // Delete
-    const deleteMutation = useMutation({
-        mutationFn: async (id: string) => {
-            const { error } = await supabase.from('platforms').delete().eq('id', id)
-            if (error) throw error
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['platforms'] })
-            toast.success('Plataforma eliminada')
-        },
-        onError: (err) => toast.error(err.message)
-    })
-
-    const handleCreate = (data: any) => createMutation.mutate(data)
-    const handleUpdate = (data: any) => {
-        if (!editingPlatform) return
-        updateMutation.mutate({ ...data, id: editingPlatform.id })
+  const subsByPlatform = useMemo(() => {
+    const map = new Map<string, SubWithMember[]>()
+    for (const sub of allSubs) {
+      const list = map.get(sub.platform_id) ?? []
+      list.push(sub)
+      map.set(sub.platform_id, list)
     }
+    return map
+  }, [allSubs])
 
-    const handleDelete = (id: string) => {
-        if (confirm('¿Estás seguro de eliminar esta plataforma?')) {
-            deleteMutation.mutate(id)
-        }
-    }
+  const createMutation = useMutation({
+    mutationFn: async (newPlatform: PlatformInsert) => {
+      const { error } = await supabase.from('platforms').insert(newPlatform)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['platforms'] })
+      toast.success('Plataforma creada')
+      handleCloseModal()
+    },
+    onError: (err) => toast.error(err.message),
+  })
 
-    const handleEdit = (platform: Platform) => {
-        setEditingPlatform(platform)
-        setIsModalOpen(true)
-    }
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, ...updates }: PlatformInsert & { id: string }) => {
+      const { error } = await supabase.from('platforms').update(updates).eq('id', id)
+      if (error) throw error
 
-    const handleCloseModal = () => {
-        setIsModalOpen(false)
-        setEditingPlatform(null)
-    }
+      const currentSubs = subsByPlatform.get(id) ?? []
+      if (currentSubs.length > 0) {
+        const nextShare =
+          updates.payment_strategy === 'rotation'
+            ? normalizeCOP(Number(updates.cost))
+            : calculateEqualShareCOP(Number(updates.cost), currentSubs.length)
 
-    const handleManageMembers = (platform: Platform) => {
-        setManagingPlatform(platform)
-        setIsMembersModalOpen(true)
-    }
+        const { error: subError } = await supabase
+          .from('member_subscriptions')
+          .update({ share_cost: nextShare })
+          .eq('platform_id', id)
+        if (subError) throw subError
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['platforms'] })
+      queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
+      toast.success('Plataforma actualizada')
+      handleCloseModal()
+    },
+    onError: (err) => toast.error(err.message),
+  })
 
-    const handleCloseMembersModal = () => {
-        setIsMembersModalOpen(false)
-        setManagingPlatform(null)
-    }
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('platforms').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['platforms'] })
+      queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
+      toast.success('Plataforma eliminada')
+      setPlatformToDelete(null)
+    },
+    onError: (err) => toast.error(err.message),
+  })
 
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('es-CO', {
-            style: 'currency',
-            currency: 'COP',
-            maximumFractionDigits: 0
-        }).format(amount)
-    }
+  const handleCloseModal = () => {
+    setIsModalOpen(false)
+    setEditingPlatform(null)
+  }
 
-    return (
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
-                <div>
-                    <h1 className="text-2xl sm:text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
-                        Plataformas
-                    </h1>
-                    <p className="text-slate-400 mt-1 text-sm sm:text-base">Netflix, Spotify, HBO, etc.</p>
-                </div>
-                <Button onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto">
-                    <Plus size={20} className="mr-2" />
-                    Nueva Plataforma
-                </Button>
-            </div>
-
-            {isLoading ? (
-                <div className="text-center py-20 text-slate-500">Cargando plataformas...</div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                    {platforms?.map((platform) => (
-                        // Card
-                        <div
-                            key={platform.id}
-                            className="group relative bg-[#1e293b]/50 backdrop-blur-md border border-white/5 rounded-2xl p-4 sm:p-6 hover:shadow-xl hover:shadow-violet-500/10 transition-all duration-300 sm:hover:-translate-y-1"
-                        >
-                            <div className="flex justify-between items-start mb-4">
-                                <div className="flex gap-3 items-center flex-1 min-w-0">
-                                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center p-2 flex-shrink-0">
-                                        {platform.icon_url ? (
-                                            <img src={platform.icon_url} alt={platform.name} className="w-full h-full object-contain" />
-                                        ) : (
-                                            <MonitorPlay className="text-slate-400" size={20} />
-                                        )}
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <h3 className="font-bold text-white text-base sm:text-lg truncate">{platform.name}</h3>
-                                        <span className="text-xs uppercase tracking-wider font-semibold text-slate-500 bg-white/5 px-2 py-0.5 rounded-full border border-white/5 inline-block">
-                                            {platform.billing_cycle === 'monthly' ? 'Mensual' :
-                                                platform.billing_cycle === 'yearly' ? 'Anual' :
-                                                    !isNaN(Number(platform.billing_cycle)) ? `Día ${platform.billing_cycle}` :
-                                                        platform.billing_cycle}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/* Action buttons - always visible on mobile, hover on desktop */}
-                                <div className="flex gap-2 ml-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                    <button
-                                        onClick={() => handleEdit(platform)}
-                                        className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 rounded-lg hover:bg-indigo-500 hover:text-white transition-colors text-slate-400 active:bg-indigo-600 cursor-pointer"
-                                    >
-                                        <Pencil size={18} />
-                                    </button>
-                                    <button
-                                        onClick={() => handleDelete(platform.id)}
-                                        className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 rounded-lg hover:bg-red-500 hover:text-white transition-colors text-slate-400 active:bg-red-600 cursor-pointer"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="space-y-3">
-                                <div className="flex items-center justify-between bg-white/5 p-3 rounded-lg border border-white/5">
-                                    <div className="flex items-center gap-2 text-slate-400 text-sm">
-                                        <Wallet size={16} />
-                                        <span>Costo</span>
-                                    </div>
-                                    <span className="font-semibold text-white text-sm sm:text-base">{formatCurrency(platform.cost)}</span>
-                                </div>
-
-                                <div
-                                    className="flex items-center justify-between bg-white/5 p-3 rounded-lg border border-white/5 cursor-pointer hover:bg-white/10 transition-colors active:bg-white/15"
-                                    onClick={() => handleManageMembers(platform)}
-                                >
-                                    <div className="flex items-center gap-2 text-slate-400 text-sm">
-                                        <Users size={16} />
-                                        <span>Cupos</span>
-                                    </div>
-                                    <span className="font-semibold text-white">
-                                        {platform.active_slots} / {platform.total_slots}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center gap-2 text-xs text-slate-500 px-1">
-                                    {platform.payment_strategy === 'rotation' ? (
-                                        <>
-                                            <RotateCw size={12} className="text-indigo-400" />
-                                            <span className="text-indigo-400 font-medium">Estrategia: Rotación</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Users size={12} className="text-emerald-400" />
-                                            <span className="text-emerald-400 font-medium">Estrategia: Equitativo</span>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            <Modal
-                isOpen={isModalOpen}
-                onClose={handleCloseModal}
-                title={editingPlatform ? 'Editar Plataforma' : 'Nueva Plataforma'}
-            >
-                <PlatformForm
-                    initialData={editingPlatform || undefined}
-                    onSubmit={editingPlatform ? handleUpdate : handleCreate}
-                    isLoading={createMutation.isPending || updateMutation.isPending}
-                    onCancel={handleCloseModal}
-                />
-            </Modal>
-
-            {managingPlatform && (
-                <Modal
-                    isOpen={isMembersModalOpen}
-                    onClose={handleCloseMembersModal}
-                    title={`Gestionar Miembros - ${managingPlatform.name}`}
-                >
-                    <PlatformMembersModal
-                        platform={managingPlatform}
-                        onClose={handleCloseMembersModal}
-                    />
-                </Modal>
-            )}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Plataformas
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Administra costos, cupos y calendario de rotación.
+          </p>
         </div>
-    )
+        <Button type="button" onClick={() => setIsModalOpen(true)} className="w-full sm:w-auto">
+          <Plus size={18} className="mr-2" />
+          Nueva Plataforma
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <CardGridSkeleton count={6} />
+      ) : platforms.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-10 text-center">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            Aún no tienes plataformas registradas.
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
+            Agrega tu primera suscripción compartida (Netflix, Spotify, HBO, etc.).
+          </p>
+          <Button type="button" onClick={() => setIsModalOpen(true)}>
+            <Plus size={16} className="mr-2" />
+            Crear primera plataforma
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {platforms.map((platform) => {
+            const subs = subsByPlatform.get(platform.id) ?? []
+            const isRotation = platform.payment_strategy === 'rotation'
+            const rotationInfo = isRotation ? getCurrentAndNextRotationPayer(subs) : null
+            const currentPayerName = rotationInfo?.current
+              ? subs.find((s) => s.member_id === rotationInfo.current?.memberId)?.members?.name
+              : null
+            const nextPayerName = rotationInfo?.next
+              ? subs.find((s) => s.member_id === rotationInfo.next?.memberId)?.members?.name
+              : null
+            const equalShare =
+              !isRotation && subs.length > 0
+                ? calculateEqualShareCOP(Number(platform.cost), subs.length)
+                : null
+
+            return (
+              <div
+                key={platform.id}
+                className="rounded-2xl border border-slate-200 dark:border-white/8 bg-white dark:bg-[#11131c] p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/30 hover:shadow-md hover:shadow-indigo-950/5 dark:hover:shadow-black/30"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 flex items-center justify-center p-2 flex-shrink-0">
+                      {platform.icon_url ? (
+                        <img src={platform.icon_url} alt={platform.name} className="w-full h-full object-contain" />
+                      ) : (
+                        <MonitorPlay className="text-slate-500 dark:text-slate-400" size={20} />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-900 dark:text-white text-base truncate">
+                        {platform.name}
+                      </h3>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Corte día {platform.billing_cycle || '1'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPlatform(platform)
+                        setIsModalOpen(true)
+                      }}
+                      aria-label={`Editar ${platform.name}`}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlatformToDelete(platform)}
+                      aria-label={`Eliminar ${platform.name}`}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-200 dark:divide-white/8 border-t border-slate-200 dark:border-white/8 text-sm">
+                  <div className="py-2.5 flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-slate-400">Costo total</span>
+                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {formatCOPPlain(Number(platform.cost))}
+                    </span>
+                  </div>
+
+                  <div className="py-2.5 flex items-center justify-between">
+                    <span className="text-slate-500 dark:text-slate-400">Estrategia</span>
+                    {isRotation ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-400">
+                        <RotateCw size={13} />
+                        Rotación
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <Users size={13} />
+                        Equitativo{equalShare ? ` (${formatCOPPlain(equalShare)} c/u)` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {isRotation && currentPayerName && rotationInfo?.current && (
+                    <div className="py-2.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Turno {rotationInfo.current.nextMonthLabel}
+                        </span>
+                        <span className="font-semibold text-slate-900 dark:text-white">
+                          {currentPayerName}
+                        </span>
+                      </div>
+                      {nextPayerName && rotationInfo.next && (
+                        <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                          <span>Siguiente ({rotationInfo.next.nextMonthLabel})</span>
+                          <span>{nextPayerName}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setManagingPlatform(platform)}
+                  className="w-full justify-between"
+                >
+                  <span>Gestionar miembros y turnos</span>
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {platform.active_slots ?? subs.length}/{platform.total_slots ?? 1}
+                  </span>
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <Modal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        title={editingPlatform ? 'Editar Plataforma' : 'Nueva Plataforma'}
+      >
+        <PlatformForm
+          initialData={editingPlatform || undefined}
+          onSubmit={(data) =>
+            editingPlatform
+              ? updateMutation.mutate({ ...data, id: editingPlatform.id })
+              : createMutation.mutate(data)
+          }
+          isLoading={createMutation.isPending || updateMutation.isPending}
+          onCancel={handleCloseModal}
+        />
+      </Modal>
+
+      {managingPlatform && (
+        <Modal
+          isOpen
+          onClose={() => setManagingPlatform(null)}
+          title={`Miembros · ${managingPlatform.name}`}
+        >
+          <PlatformMembersModal
+            platform={managingPlatform}
+            onClose={() => setManagingPlatform(null)}
+          />
+        </Modal>
+      )}
+
+      <ConfirmDialog
+        isOpen={Boolean(platformToDelete)}
+        title="Eliminar plataforma"
+        description={`¿Seguro que deseas eliminar "${platformToDelete?.name ?? ''}"? También se desvincularán sus suscripciones.`}
+        confirmLabel="Eliminar"
+        isLoading={deleteMutation.isPending}
+        onCancel={() => setPlatformToDelete(null)}
+        onConfirm={() => {
+          if (platformToDelete) deleteMutation.mutate(platformToDelete.id)
+        }}
+      />
+    </div>
+  )
 }

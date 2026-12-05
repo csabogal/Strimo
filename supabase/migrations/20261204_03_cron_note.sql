@@ -1,0 +1,18 @@
+-- Referencia de configuración de pg_cron (job #3) en Supabase:
+-- Ejecuta diariamente a las 13:00 UTC (08:00 AM America/Bogota)
+-- enviando el header `x-cron-secret` hacia `process-reminders`.
+--
+-- SELECT cron.alter_job(
+--   job_id := 3,
+--   schedule := '0 13 * * *',
+--   command := $$
+--     SELECT net.http_post(
+--       url := 'https://isqxgauxksazmxwstyhs.supabase.co/functions/v1/process-reminders',
+--       headers := jsonb_build_object(
+--         'Content-Type', 'application/json',
+--         'x-cron-secret', '<CRON_SECRET>'
+--       ),
+--       body := '{}'::jsonb
+--     ) AS request_id;
+--   $$
+-- );

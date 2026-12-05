@@ -1,304 +1,153 @@
+<p align="center">
+  <img src="public/img/strimo-wordmark-light.png" alt="Strimo" height="56" />
+</p>
+
 # Strimo
 
-Sistema de gestión de suscripciones compartidas. Divide costos de servicios como Netflix, Spotify, HBO entre grupos de personas, con cobros automáticos, seguimiento de pagos y recordatorios inteligentes por WhatsApp y email.
+SaaS multi-tenant para gestionar suscripciones compartidas (Netflix, Spotify, HBO MAX, Prime Video, etc.) con división equitativa o por rotación, cobros automáticos en COP, pagos inmediatos con **Bre-B + QR**, recordatorios adaptativos con **IA (Groq)** y notificaciones por **Resend** y **WhatsApp**.
 
-## Características
-
-- **Gestión de plataformas:** Agrega servicios de streaming con costo, ciclo de facturación y slots disponibles
-- **Gestión de miembros:** Registra personas con datos de contacto (email, teléfono, avatar)
-- **Estrategias de cobro:** División equitativa o rotación mensual
-- **Generación de cobros:** Crea cobros mensuales automáticamente
-- **Seguimiento de pagos:** Marca pagos como completados con historial detallado
-- **Recordatorios IA:** Mensajes personalizados generados con LLaMA 3.3-70B (Groq)
-- **Integración WhatsApp:** Enlaces directos para enviar cobros
-- **Emails automáticos:** Recordatorios programados vía Supabase Edge Functions
-
-## Stack Tecnológico
-
-| Tecnología | Versión | Uso |
-|------------|---------|-----|
-| React | 19.2.0 | Framework UI |
-| TypeScript | 5.9.3 | Tipado estático |
-| Vite | 7.2.4 | Bundler y dev server |
-| Tailwind CSS | 4.1.18 | Estilos utility-first |
-| TanStack Query | 5.90.17 | Estado del servidor |
-| React Router | 7.12.0 | Navegación SPA |
-| React Hook Form | 7.71.1 | Formularios |
-| Supabase | 2.90.1 | Backend (DB + Auth) |
-| Groq SDK | 0.37.0 | IA (LLaMA 3.3-70B) |
-| Framer Motion | 12.26.2 | Animaciones |
-
-## Requisitos Previos
-
-- **Node.js** 18.0 o superior
-- **npm** 9.0 o superior
-- Cuenta en [Supabase](https://supabase.com) (gratis)
-- API Key de [Groq](https://console.groq.com) (gratis)
-- API Key de [Resend](https://resend.com) (opcional, para emails)
+> [!NOTE]
+> Diseñado con enfoque **Mobile-First**, tema dual **Light / Dark** (View Transitions API), PWA instalable en móvil y aislamiento estricto multi-tenant (`auth.uid() = user_id`) en Supabase.
 
 ---
 
-## Instalación
+## Características Principales
 
-### 1. Clonar el repositorio
+- **Onboarding rápido con IA (`Configurar con IA`):** Describe tus plataformas y amigos en texto libre y Strimo crea miembros, plataformas y cuotas en 1 clic.
+- **Estrategias de cobro en COP:**
+  - **Equitativa:** divide el costo redondeando hacia arriba al múltiplo de `$100` COP más cercano.
+  - **Rotativa:** asigna el cobro total a un miembro por mes según `rotation_order` (con reordenamiento en UI).
+- **Cobros y recordatorios automáticos:**
+  - Generación mensual idempotente desde el Dashboard o vía cron (`rotation` el día 7 y `equal` 5 días antes de activar recordatorios).
+  - **Tono inteligente con IA (`openai/gpt-oss-20b` vía Groq):** adapta la redacción en correos y WhatsApp según la puntualidad histórica de cada miembro.
+  - Correos transaccionales estilo recibo vía **Resend** (`recordatorios@strimoapp.site`) y mensajes formateados para **WhatsApp** (individual y grupal).
+- **Página pública de pago (`/pagar/:token`):**
+  - Muestra desglose, **ahorro mensual** del miembro, copia en 1 toque de llave **Bre-B** y monto exacto, **código QR**, e historial de **pagos anteriores**.
+  - Confirmación en 1 toque (**"Ya pagué"**) con chips de medio (`Nequi`, `Bancolombia`, `Daviplata`, `Nu`, `Otro`), captura opcional y aviso automático por correo al administrador.
+- **Conciliación, historial e idempotencia:**
+  - Bandeja **"Pagos por verificar"** en el Dashboard para aprobar o rechazar reportes en 1 clic.
+  - Historial completo filtrable por miembro, plataforma y período.
+  - Protección con **`Idempotency-Key` + SHA-256 `request_hash`** contra clics duplicados o reintentos de red.
+
+---
+
+## Capturas de Pantalla
+
+Guarda tus capturas en [`docs/screenshots/`](docs/screenshots/) con estos nombres para que se muestren automáticamente aquí:
+
+| Vista | Archivo |
+|-------|---------|
+| Dashboard principal (KPIs, cobros y recaudo) | `docs/screenshots/dashboard-desktop.png` |
+| Onboarding rápido con IA | `docs/screenshots/onboarding-ia.png` |
+| Página pública de pago móvil (`/pagar/:token`) | `docs/screenshots/paypage-mobile.png` |
+| Correo transaccional con Bre-B y QR | `docs/screenshots/email-recibo.png` |
+| Resumen grupal e individual por WhatsApp | `docs/screenshots/whatsapp-cobros.png` |
+
+---
+
+## Stack Tecnológico
+
+| Categoría | Tecnología | Versión | Uso |
+|-----------|------------|---------|-----|
+| **Frontend** | React + TypeScript | `19.2.0` / `5.9.3` | UI tipada con strict mode |
+| **Bundler** | Vite | `7.2.4` | Dev server, preview y code splitting |
+| **Estilos** | Tailwind CSS | `4.1.18` | Diseño responsive + Dark/Light |
+| **Estado** | TanStack React Query | `5.90.17` | Caché y sincronización de servidor |
+| **Animaciones** | Framer Motion | `12.26.2` | Transiciones suaves y modales |
+| **Backend / DB** | Supabase | `2.90.1` | PostgreSQL, RLS, Auth, Storage y Edge Functions |
+| **IA** | Groq REST API | `openai/gpt-oss-20b` | Onboarding, tono adaptativo y copy |
+| **Email** | Resend API | - | Recordatorios y alertas de pago reportado |
+| **Testing** | Vitest | `3.2.4` | Pruebas unitarias (`money`, `rotation`, `idempotency`) |
+
+---
+
+## Instalación y Puesta en Marcha
+
+### 1. Requisitos previos
+- **Node.js** 18+ y **npm** 9+
+- Proyecto en [Supabase](https://supabase.com)
+- API Key de [Groq](https://console.groq.com/keys) y de [Resend](https://resend.com/api-keys)
+
+### 2. Clonar e instalar dependencias
 
 ```bash
 git clone https://github.com/tu-usuario/strimo.git
-cd strimo
-```
-
-### 2. Instalar Node.js
-
-#### Linux (Ubuntu/Debian)
-
-```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-```
-
-#### Linux (Fedora/RHEL)
-
-```bash
-sudo dnf install nodejs npm
-```
-
-#### Linux (Arch)
-
-```bash
-sudo pacman -S nodejs npm
-```
-
-#### macOS
-
-```bash
-# Con Homebrew
-brew install node
-
-# O descarga desde https://nodejs.org
-```
-
-#### Windows
-
-1. Descarga el instalador desde [nodejs.org](https://nodejs.org) (versión LTS)
-2. Ejecuta el instalador
-3. Reinicia la terminal
-
-**Verificar instalación:**
-```bash
-node --version   # v18.x o superior
-npm --version    # 9.x o superior
-```
-
-### 3. Instalar dependencias
-
-```bash
+cd Strimo
 npm install
 ```
 
-### 4. Configurar Supabase
+### 3. Base de datos y Edge Functions (Supabase)
+1. Aplica en orden las migraciones SQL ubicadas en `supabase/migrations/`:
+   - `20261204_01_multi_tenant_rls_settings_payment_links.sql`
+   - `20261204_02_round_cop_amounts_to_100.sql`
+   - `20261205_01_public_payment_history.sql`
+   - `20261205_02_payment_proofs_and_savings.sql`
+   - `20261205_03_idempotency_keys.sql`
+2. Despliega las 4 Edge Functions de `supabase/functions/`:
+   - `process-reminders`
+   - `generate-group-reminder`
+   - `submit-payment-proof`
+   - `ai-onboarding`
+3. Configura los Secrets en **Supabase Dashboard > Edge Functions > Secrets**:
+   - `GROQ_API_KEY`
+   - `RESEND_API_KEY`
+   - `CRON_SECRET`
+   - `APP_BASE_URL` (por ejemplo `https://strimoapp.site`)
 
-1. Crea un proyecto en [supabase.com](https://supabase.com)
+> [!IMPORTANT]
+> Nunca expongas `GROQ_API_KEY`, `RESEND_API_KEY`, `CRON_SECRET` ni `SUPABASE_SERVICE_ROLE_KEY` en el archivo `.env.local` del frontend.
 
-2. Ve a **SQL Editor** y ejecuta:
-
-```sql
--- Tabla de miembros
-CREATE TABLE members (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT,
-  phone TEXT,
-  avatar_url TEXT,
-  active BOOLEAN DEFAULT true,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Tabla de plataformas
-CREATE TABLE platforms (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  name TEXT NOT NULL,
-  cost NUMERIC NOT NULL,
-  billing_cycle TEXT DEFAULT '1',
-  payment_strategy TEXT DEFAULT 'equal',
-  icon_url TEXT,
-  total_slots INTEGER DEFAULT 1,
-  active_slots INTEGER DEFAULT 0,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Tabla de suscripciones
-CREATE TABLE member_subscriptions (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  member_id UUID REFERENCES members(id) ON DELETE CASCADE,
-  platform_id UUID REFERENCES platforms(id) ON DELETE CASCADE,
-  rotation_order INTEGER,
-  share_cost NUMERIC,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(member_id, platform_id)
-);
-
--- Tabla de cobros mensuales
-CREATE TABLE charges (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  member_id UUID REFERENCES members(id) ON DELETE CASCADE,
-  platform_id UUID REFERENCES platforms(id) ON DELETE CASCADE,
-  amount NUMERIC NOT NULL,
-  month INTEGER NOT NULL,
-  year INTEGER NOT NULL,
-  due_date TEXT,
-  status TEXT DEFAULT 'pending',
-  last_reminder_at TIMESTAMPTZ,
-  last_reminder_type TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Tabla de historial de pagos
-CREATE TABLE payment_history (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  charge_id UUID REFERENCES charges(id) ON DELETE CASCADE,
-  amount_paid NUMERIC NOT NULL,
-  payment_date TEXT,
-  method TEXT,
-  notes TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Habilitar Row Level Security
-ALTER TABLE members ENABLE ROW LEVEL SECURITY;
-ALTER TABLE platforms ENABLE ROW LEVEL SECURITY;
-ALTER TABLE member_subscriptions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE charges ENABLE ROW LEVEL SECURITY;
-ALTER TABLE payment_history ENABLE ROW LEVEL SECURITY;
-
--- Políticas para usuarios autenticados
-CREATE POLICY "Allow all for authenticated" ON members FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Allow all for authenticated" ON platforms FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Allow all for authenticated" ON member_subscriptions FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Allow all for authenticated" ON charges FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Allow all for authenticated" ON payment_history FOR ALL USING (auth.role() = 'authenticated');
-```
-
-3. Ve a **Settings > API** y copia:
-   - Project URL
-   - anon/public key
-
-### 5. Configurar variables de entorno
-
-Crea `.env.local` en la raíz:
-
-```bash
-# Linux/macOS
-touch .env.local
-
-# Windows (PowerShell)
-New-Item .env.local -ItemType File
-```
-
-Contenido:
+### 4. Variables de entorno locales (`.env.local`)
 
 ```env
 VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-VITE_GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxx
 ```
 
-**Obtener API Keys:**
-- **Supabase:** Dashboard > Settings > API
-- **Groq:** [console.groq.com/keys](https://console.groq.com/keys)
-- **Resend:** [resend.com/api-keys](https://resend.com/api-keys) (solo para la Edge Function, configurar como secret en Supabase)
-
-### 6. Ejecutar
-
-```bash
-# Desarrollo
-npm run dev
-# Abre http://localhost:5173
-
-# Producción
-npm run build
-npm run preview
-```
-
----
-
-## Comandos
+### 5. Comandos disponibles
 
 | Comando | Descripción |
 |---------|-------------|
-| `npm run dev` | Servidor de desarrollo con HMR |
-| `npm run build` | Build de producción |
-| `npm run preview` | Sirve el build localmente |
-| `npm run lint` | Ejecuta ESLint |
+| `npm run dev` | Servidor de desarrollo Vite (`http://localhost:5173`, accesible en red local) |
+| `npm run test` | Ejecuta la suite de pruebas unitarias con Vitest |
+| `npm run lint` | Ejecuta ESLint sobre todo el proyecto |
+| `npm run build` | Compila TypeScript y genera el bundle de producción en `dist/` |
+| `npm run preview` | Sirve localmente el build compilado |
 
 ---
 
 ## Estructura del Proyecto
 
-```
-strimo/
+```text
+Strimo/
+├── public/
+│   ├── img/                       # Logos (isotipo, wordmarks) y máscara naruto4.png
+│   └── manifest.webmanifest       # Configuración PWA instalable
 ├── src/
-│   ├── components/      # Componentes React (ui/, forms/, Layout)
-│   ├── pages/           # Páginas (Login, Dashboard, Members, Platforms)
-│   ├── providers/       # Context providers (AuthProvider)
-│   ├── lib/             # Utilidades (supabase, billing, templates)
-│   ├── App.tsx          # Router principal
-│   └── main.tsx         # Entry point
+│   ├── components/
+│   │   ├── ui/                    # Button, Input, Modal, ConfirmDialog, BrandSplash, Skeleton, ThemeToggle
+│   │   ├── forms/                 # MemberForm, PlatformForm
+│   │   ├── OnboardingAIModal.tsx  # Configuración rápida por texto con IA
+│   │   ├── PaymentHistoryModal.tsx# Historial completo con búsqueda y filtro por período
+│   │   ├── ChargeSelectionModal.tsx
+│   │   ├── GenerateChargesModal.tsx
+│   │   ├── PlatformMembersModal.tsx
+│   │   ├── ProtectedRoute.tsx
+│   │   └── Layout.tsx
+│   ├── pages/                     # Login, Dashboard, Members, Platforms, Settings, PayPage (lazy)
+│   ├── lib/                       # supabase, money, rotation, billing, paymentLinks, idempotency, whatsappTemplate
+│   ├── hooks/                     # useAuth, useTheme, useUserSettings
+│   └── providers/                 # AuthProvider
 ├── supabase/
-│   └── functions/       # Edge Functions (process-reminders)
-├── public/              # Assets estáticos
-├── .env.local           # Variables de entorno (crear)
-└── package.json         # Dependencias
+│   ├── migrations/                # Esquema multi-tenant, pagos públicos, comprobantes e idempotencia
+│   └── functions/                 # process-reminders, generate-group-reminder, submit-payment-proof, ai-onboarding
+├── docs/                          # Brand kit, manuales y capturas (docs/screenshots/)
+├── CLAUDE.md                      # Guía técnica para agentes y desarrolladores
+└── vercel.json                    # Rewrites SPA para Vercel
 ```
-
----
-
-## Uso
-
-1. **Registrarse** en `/login`
-2. **Agregar plataformas** (Netflix, Spotify, etc.) en `/platforms`
-3. **Agregar miembros** del grupo en `/members`
-4. **Asignar miembros** a plataformas desde cada tarjeta
-5. **Generar cobros** del mes desde el Dashboard
-6. **Enviar recordatorios** por WhatsApp o email con IA
-7. **Marcar como pagado** cuando recibas el pago
-
----
-
-## Solución de Problemas
-
-### Puerto en uso
-
-```bash
-# Linux/macOS
-lsof -i :5173
-kill -9 <PID>
-
-# Windows
-netstat -ano | findstr :5173
-taskkill /PID <PID> /F
-```
-
-### Módulo no encontrado
-
-```bash
-rm -rf node_modules package-lock.json
-npm install
-```
-
-### Error de Supabase
-
-1. Verifica `.env.local`
-2. Asegúrate que el proyecto esté activo
-3. Verifica que las tablas existan
 
 ---
 
 ## Autor
 
 Desarrollado por **csabogal**
-
----
-
-## Licencia
-
-MIT

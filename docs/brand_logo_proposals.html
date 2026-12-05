@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strimo · Propuestas de Logo (Nano Banana)</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 36px 20px;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    h1 { margin: 0 0 6px 0; font-size: 28px; }
+    .subtitle { margin: 0 0 28px 0; color: var(--muted); font-size: 15px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .preview-lg {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .preview-lg img { width: 82%; height: 82%; object-fit: contain; }
+    .contexts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .ctx {
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .ctx-light { background: #f8fafc; border: 1px solid var(--border); color: #0f172a; }
+    .ctx-dark { background: #11131c; border: 1px solid rgba(255,255,255,0.1); color: #f8fafc; }
+    .ctx img { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #fff; padding: 2px; }
+    .fav-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .fav-row img { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #4f46e5;
+      background: #eef2ff;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      align-self: flex-start;
+    }
+    h2 { margin: 0; font-size: 18px; }
+    p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Propuestas de Identidad Visual · Strimo</h1>
+    <p class="subtitle">
+      Símbolos minimalistas pensados para recordación inmediata en favicon, app, correos y enlaces de pago.
+    </p>
+
+    <div class="grid">
+      <article class="card">
+        <span class="tag">Propuesta 1 · Índigo Eléctrico</span>
+        <div class="preview-lg">
+          <img src="./brand/logo_propuesta_1.png" alt="Propuesta 1" />
+        </div>
+        <h2>Cintas "S" Entrelazadas</h2>
+        <p>Dos ondas de streaming que forman una S geométrica. Simboliza compartir y dividir suscripciones.</p>
+        <div class="contexts">
+          <div class="ctx ctx-light"><img src="./brand/logo_propuesta_1.png" alt="" /> Strimo</div>
+          <div class="ctx ctx-dark"><img src="./brand/logo_propuesta_1.png" alt="" /> Strimo</div>
+        </div>
+        <div class="fav-row">
+          <img src="./brand/logo_propuesta_1.png" alt="" /> Vista tamaño favicon (20px)
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="tag" style="color:#c2410c;background:#ffedd5;">Propuesta 2 · Naranja Coral</span>
+        <div class="preview-lg">
+          <img src="./brand/logo_propuesta_2.png" alt="Propuesta 2" />
+        </div>
+        <h2>Play Partido (Alto Impacto)</h2>
+        <p>Botón Play dividido en dos piezas. Máximo contraste y recordación instantánea estilo marca de consumo.</p>
+        <div class="contexts">
+          <div class="ctx ctx-light"><img src="./brand/logo_propuesta_2.png" alt="" /> Strimo</div>
+          <div class="ctx ctx-dark"><img src="./brand/logo_propuesta_2.png" alt="" /> Strimo</div>
+        </div>
+        <div class="fav-row">
+          <img src="./brand/logo_propuesta_2.png" alt="" /> Vista tamaño favicon (20px)
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="tag" style="color:#047857;background:#d1fae5;">Propuesta 3 · Índigo + Menta</span>
+        <div class="preview-lg">
+          <img src="./brand/logo_propuesta_3.png" alt="Propuesta 3" />
+        </div>
+        <h2>Moneda Streaming</h2>
+        <p>Ficha financiera con corte en S y triángulo Play en menta. Une el concepto de pago compartido + streaming.</p>
+        <div class="contexts">
+          <div class="ctx ctx-light"><img src="./brand/logo_propuesta_3.png" alt="" /> Strimo</div>
+          <div class="ctx ctx-dark"><img src="./brand/logo_propuesta_3.png" alt="" /> Strimo</div>
+        </div>
+        <div class="fav-row">
+          <img src="./brand/logo_propuesta_3.png" alt="" /> Vista tamaño favicon (20px)
+        </div>
+      </article>
+    </div>
+
+    <h2 style="margin: 36px 0 6px 0; font-size: 22px;">Bocetos con Nombre (Wordmark · Propuesta 1)</h2>
+    <p class="subtitle" style="margin-bottom: 18px;">
+      Variantes para cabecera de correos, login y página pública de pago.
+    </p>
+    <div class="grid">
+      <article class="card">
+        <span class="tag">Wordmark A · Fondo Claro</span>
+        <div class="preview-lg" style="aspect-ratio: 16 / 9;">
+          <img src="./brand/wordmark_light.png" alt="Wordmark Claro" style="width: 92%; height: 92%;" />
+        </div>
+        <h2>Horizontal Limpio</h2>
+        <p>Ideal para cabeceras blancas de correos transaccionales (estilo recibo Rappi).</p>
+      </article>
+
+      <article class="card">
+        <span class="tag">Wordmark B · Fondo Índigo</span>
+        <div class="preview-lg" style="aspect-ratio: 16 / 9; background: #4f46e5;">
+          <img src="./brand/wordmark_indigo.png" alt="Wordmark Índigo" style="width: 92%; height: 92%;" />
+        </div>
+        <h2>Horizontal Alto Impacto</h2>
+        <p>Cabecera de color sólido para banners promocionales, portadas y redes.</p>
+      </article>
+
+      <article class="card">
+        <span class="tag">Wordmark C · Apilado</span>
+        <div class="preview-lg" style="aspect-ratio: 16 / 9;">
+          <img src="./brand/wordmark_stacked.png" alt="Wordmark Apilado" style="width: 82%; height: 82%;" />
+        </div>
+        <h2>Vertical Centrado</h2>
+        <p>Para tarjetas de bienvenida, pantallas de login o splash screen.</p>
+      </article>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,8 +1,8 @@
 # Strimo — Design System Specification
 > *Gestión inteligente y elegante de suscripciones compartidas con estética Dark-first inspirada en Linear y Raycast.*
 
-**Theme:** Dark (Primary)  
-**Standard:** RicoUI / DTCG  
+**Theme:** Dual Light (`#f6f7fb`) / Dark (`#0a0b10`) con View Transitions API (`naruto4.png`)
+**Standard:** RicoUI / DTCG
 **Stack Target:** React 19 + Tailwind CSS v4 + Framer Motion  
 
 Strimo proyecta la precisión y serenidad de un dashboard de ingeniería moderna. La interfaz se asienta sobre un lienzo oscuro profundo teñido de violeta que elimina distracciones y reduce la fatiga visual. Las superficies no son tarjetas planas: son planos de cristal translúcido (*frosted glass*) que capturan la luz mediante bordes sutiles y gradientes atmosféricos en tonos índigo y violeta. La tipografía prioriza la legibilidad de datos financieros y estados de pago, alternando pesos sólidos con micro-etiquetas de alta densidad. El elemento distintivo de la marca es su sistema de micro-interacciones fluidas: botones con sutil elevación háptica (`active:scale-95`) y modales que respiran con Framer Motion.
@@ -42,9 +42,8 @@ Strimo proyecta la precisión y serenidad de un dashboard de ingeniería moderna
 ## 2. Tokens — Tipografía
 
 ### Familia Primaria
-- **Familia:** `system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`
-- **Sustituto Web Recomendado:** `Inter` o `Geist Sans`
-- **Monoespaciada (Cifras y Fechas):** `'JetBrains Mono', 'SF Mono', Consolas, monospace`
+- **Familia:** `'Plus Jakarta Sans', system-ui, -apple-system, sans-serif`
+- **Monoespaciada (Cifras y Fechas):** `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`
 
 ### Escala Tipográfica
 

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strimo · Manual rápido para rotar claves (Para Dummies)</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --code-bg: #0f172a;
+      --code-text: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 32px 16px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 28px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    ol {
+      margin: 12px 0 0 0;
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+    li strong {
+      color: var(--text);
+    }
+    .alert {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    .code-wrap {
+      position: relative;
+      margin-top: 12px;
+    }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 14px 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    button.copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.copy-btn:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    footer {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Guía de Seguridad · Strimo</span>
+      <h1>Cómo cambiar tus claves después del refactor</h1>
+      <p class="subtitle">
+        Pasos simples para rotar el token de Supabase, la API key de Groq y probar que todo sigue funcionando.
+      </p>
+    </header>
+
+    <div class="alert">
+      <strong>¿Por qué hacer esto?</strong> Porque las claves anteriores se pegaron en el chat. Cambiarlas toma 3 minutos y deja tu cuenta 100% blindada.
+    </div>
+
+    <!-- Paso 1: Supabase PAT -->
+    <section class="card">
+      <h2><span class="num">1</span> Cambiar el Token de Supabase (sbp_...)</h2>
+      <ol>
+        <li>Entra a <a href="https://supabase.com/dashboard/account/tokens" target="_blank" rel="noopener">supabase.com/dashboard/account/tokens</a>.</li>
+        <li>Haz clic en <strong>Generate new token</strong>, ponle un nombre (ej. <code>strimo-cli</code>) y copia el nuevo token que empieza por <code>sbp_</code>.</li>
+        <li>Borra (revoke/delete) el token viejo que termina en <code>f2c6</code>.</li>
+        <li>Abre en tu PC el archivo <code>~/.gemini/config/mcp_config.json</code> y pega el nuevo token donde dice <code>SUPABASE_ACCESS_TOKEN</code>:</li>
+      </ol>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+        <pre>{
+  "mcpServers": {
+    "supabase": {
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--project-ref=isqxgauxksazmxwstyhs"],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "sbp_PEGA_AQUI_TU_NUEVO_TOKEN"
+      }
+    }
+  }
+}</pre>
+      </div>
+      <ol start="5">
+        <li>Si quieres usar el MCP en la terminal, cierra y vuelve a abrir la CLI.</li>
+      </ol>
+    </section>
+
+    <!-- Paso 2: Groq API Key -->
+    <section class="card">
+      <h2><span class="num">2</span> Cambiar la API Key de Groq (gsk_...)</h2>
+      <ol>
+        <li>Entra a <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</li>
+        <li>Crea una nueva clave (<strong>Create API Key</strong>), cópiala (empieza por <code>gsk_</code>) y elimina la anterior que termina en <code>zV6h</code>.</li>
+        <li>Entra a tu proyecto en <a href="https://supabase.com/dashboard/project/isqxgauxksazmxwstyhs/settings/functions" target="_blank" rel="noopener">Supabase → Edge Functions → Secrets</a>.</li>
+        <li>Busca el secret llamado <strong>GROQ_API_KEY</strong>, edítalo o vuelve a crearlo con el nuevo valor y guarda.</li>
+      </ol>
+    </section>
+
+    <!-- Paso 3: Limpiar Vercel -->
+    <section class="card">
+      <h2><span class="num">3</span> Limpiar variables viejas en Vercel</h2>
+      <ol>
+        <li>Entra a tu proyecto <strong>Strimo</strong> en <a href="https://vercel.com/dashboard" target="_blank" rel="noopener">Vercel → Settings → Environment Variables</a>.</li>
+        <li>Elimina <code>VITE_GROQ_API_KEY</code> y <code>VITE_RESEND_API_KEY</code> si existen allí (ya no se usan en el navegador; ahora todo corre seguro en Supabase).</li>
+        <li>Deja únicamente <code>VITE_SUPABASE_URL</code> y <code>VITE_SUPABASE_ANON_KEY</code>.</li>
+      </ol>
+    </section>
+
+    <!-- Paso 4: Verificar correo -->
+    <section class="card">
+      <h2><span class="num">4</span> Comprobar en 1 clic que los correos siguen saliendo</h2>
+      <ol>
+        <li>Inicia sesión en Strimo (en local o en <code>strimoapp.site</code>).</li>
+        <li>En el menú lateral, entra a <strong>Configuración</strong> (<code>/settings</code>).</li>
+        <li>Haz clic en <strong>Enviar correo de prueba</strong>. En pocos segundos llegará un email a <code>camilo.sabogal@hotmail.com</code> con tu llave Bre-B y tu QR.</li>
+      </ol>
+    </section>
+
+    <!-- Paso 5: Correr en local -->
+    <section class="card">
+      <h2><span class="num">5</span> Cómo probar Strimo en tu computador (Local)</h2>
+      <ol>
+        <li>Abre una terminal en la carpeta <code>Strimo/</code> y ejecuta:</li>
+      </ol>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+        <pre>cd /home/csabogal/Documentos/PROYECTOS/Strimo
+npm run dev</pre>
+      </div>
+      <ol start="2">
+        <li>Abre en tu navegador <strong>http://localhost:5173</strong>.</li>
+        <li>Inicia sesión con <code>camilo.sabogal@hotmail.com</code> (si cerraste registros en Supabase Auth, recuerda reactivarlos cuando subas a Vercel).</li>
+      </ol>
+    </section>
+
+    <footer>
+      Strimo · Manual de operación y seguridad · Camilo Sabogal
+    </footer>
+  </div>
+
+  <script>
+    function copyCode(btn) {
+      const pre = btn.parentElement.querySelector("pre");
+      if (!pre) return;
+      navigator.clipboard.writeText(pre.innerText).then(() => {
+        const original = btn.textContent;
+        btn.textContent = "¡Copiado!";
+        setTimeout(() => { btn.textContent = original; }, 1600);
+      });
+    }
+  </script>
+</body>
+</html>

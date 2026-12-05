@@ -1,35 +1,40 @@
-export const generateWhatsAppMessage = (params: {
-    memberName: string;
-    charges: { platformName: string; amount: number }[];
-    totalAmount: number;
-    dueDate: string;
-}) => {
-    const { memberName, charges, totalAmount, dueDate } = params;
-    
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('es-CO', {
-            style: 'currency',
-            currency: 'COP',
-            maximumFractionDigits: 0
-        }).format(amount).replace('$', '$ ');
-    };
+import { formatCOPPlain } from './money'
 
-    // Estilo Premium Original con emojis vibrantes
-    const chargesList = charges
-        .map(c => `• *${c.platformName}:* ${formatCurrency(c.amount)}`)
-        .join('\n');
+export interface WhatsAppMessageParams {
+  memberName: string
+  charges: { platformName: string; amount: number }[]
+  totalAmount: number
+  dueDate: string
+  brebKey?: string | null
+  paymentUrl?: string | null
+}
 
-    return `🌟 *STRIMO - RECORDATORIO DE PAGO* 🌟
+export const generateWhatsAppMessage = ({
+  memberName,
+  charges,
+  totalAmount,
+  dueDate,
+  brebKey,
+  paymentUrl,
+}: WhatsAppMessageParams): string => {
+  const lines = charges.map((c) => `• *${c.platformName}:* ${formatCOPPlain(c.amount)}`).join('\n')
 
-Hola *${memberName}*, esperamos que estés muy bien. 😊
+  const sections = [
+    `*STRIMO · Recordatorio de pago*`,
+    `¡Hola ${memberName}! Te comparto el resumen de tus suscripciones pendientes 👋`,
+    lines,
+    `💰 *Total a pagar:* ${formatCOPPlain(totalAmount)}\n📅 *Fecha límite:* ${dueDate}`,
+  ]
 
-Te escribimos para recordarte tus suscripciones activas:
-${chargesList}
+  if (brebKey) {
+    sections.push(`🔑 *Llave Bre-B:* ${brebKey}`)
+  }
 
-💎 *TOTAL PENDIENTE: ${formatCurrency(totalAmount)}*
-📅 *FECHA LÍMITE: ${dueDate}*
+  if (paymentUrl) {
+    sections.push(`🔗 *Ver detalle y escanear QR:*\n${paymentUrl}`)
+  }
 
-Recuerda realizar tu pago para seguir disfrutando del servicio sin interrupciones. 🚀
+  sections.push('Cuando hagas la transferencia me confirmas porfa. ¡Gracias! 🙌')
 
-_Si ya realizaste el pago, por favor haz caso omiso_`.trim();
-};
+  return sections.join('\n\n')
+}
