@@ -108,7 +108,7 @@ export const Layout = () => {
           </button>
 
           <div className="px-3 pt-3 border-t border-slate-200 dark:border-white/8">
-            <p className="text-[11px] text-slate-500 dark:text-slate-500 font-medium">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
               © {new Date().getFullYear()} Strimo · csabogal
             </p>
           </div>

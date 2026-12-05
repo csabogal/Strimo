@@ -39,7 +39,7 @@ export const Login = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] dark:bg-[#0a0b10] flex flex-col justify-center p-4 sm:p-6 relative overflow-hidden">
+    <main className="min-h-screen bg-[#f6f7fb] dark:bg-[#0a0b10] flex flex-col justify-center p-4 sm:p-6 relative overflow-hidden">
       {/* Resplandor ambiental índigo sutil */}
       <div
         aria-hidden="true"
@@ -119,6 +119,6 @@ export const Login = () => {
           </div>
         </div>
       </motion.div>
-    </div>
+    </main>
   )
 }

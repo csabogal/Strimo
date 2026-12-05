@@ -380,7 +380,7 @@ const buildEmailHtml = (params: {
           <!-- Cabecera centrada de marca -->
           <tr>
             <td align="center" style="padding: 28px 24px 16px 24px; border-bottom: 1px solid #f1f5f9;">
-              <img src="${escapeHtml(APP_BASE_URL)}/img/strimo-wordmark-light.png" alt="Strimo" height="38" style="display: block; margin: 0 auto; height: 38px; width: auto; border: 0;" />
+              <img src="${escapeHtml(APP_BASE_URL)}/img/strimo-wordmark-light.png" alt="Strimo" height="38" style="display: block; margin: 0 auto; height: 38px; width: auto; border: 0; border-radius: 10px; background-color: #ffffff; padding: 4px 10px;" />
               <div style="margin-top: 14px;">
                 <span style="display: inline-block; padding: 5px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700; color: ${badge.color}; background-color: ${badge.bg};">
                   ${escapeHtml(badge.label)}

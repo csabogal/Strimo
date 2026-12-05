@@ -195,7 +195,7 @@ export const PayPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] dark:bg-[#0a0b10] text-slate-900 dark:text-slate-100 py-8 px-4">
+    <main className="min-h-screen bg-[#f6f7fb] dark:bg-[#0a0b10] text-slate-900 dark:text-slate-100 py-8 px-4">
       <div className="max-w-lg mx-auto space-y-5">
         <div className="flex items-center justify-between">
           <div className="inline-flex items-center rounded-xl bg-white px-2.5 py-1 border border-slate-200/80 dark:border-white/10">
@@ -375,7 +375,7 @@ export const PayPage = () => {
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                         ¿Ya transferiste? Elige desde dónde pagaste{' '}
-                        <span className="font-normal text-slate-400 dark:text-slate-500">(opcional)</span>
+                        <span className="font-normal text-slate-500 dark:text-slate-400">(opcional)</span>
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {PAYMENT_CHANNELS.map((channel) => {
@@ -437,7 +437,7 @@ export const PayPage = () => {
                         <label className="block">
                           <span className="text-xs font-medium text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5">
                             Pantallazo del comprobante
-                            <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">(Opcional)</span>
+                            <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">(Opcional)</span>
                           </span>
                           <input
                             type="file"
@@ -472,7 +472,7 @@ export const PayPage = () => {
                         <div>
                           <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                             Nota o referencia{' '}
-                            <span className="font-normal text-slate-400 dark:text-slate-500">(Opcional)</span>
+                            <span className="font-normal text-slate-500 dark:text-slate-400">(Opcional)</span>
                           </label>
                           <input
                             type="text"
@@ -544,6 +544,6 @@ export const PayPage = () => {
           </motion.div>
         )}
       </div>
-    </div>
+    </main>
   )
 }

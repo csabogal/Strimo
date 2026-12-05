@@ -33,15 +33,20 @@ SaaS multi-tenant para gestionar suscripciones compartidas (Netflix, Spotify, HB
 
 ## Capturas de Pantalla
 
-Guarda tus capturas en [`docs/screenshots/`](docs/screenshots/) con estos nombres para que se muestren automáticamente aquí:
+### Dashboard principal (KPIs, cobros y recaudo)
+![Dashboard principal](docs/screenshots/dashboard-desktop.png)
 
-| Vista | Archivo |
-|-------|---------|
-| Dashboard principal (KPIs, cobros y recaudo) | `docs/screenshots/dashboard-desktop.png` |
-| Onboarding rápido con IA | `docs/screenshots/onboarding-ia.png` |
-| Página pública de pago móvil (`/pagar/:token`) | `docs/screenshots/paypage-mobile.png` |
-| Correo transaccional con Bre-B y QR | `docs/screenshots/email-recibo.png` |
-| Resumen grupal e individual por WhatsApp | `docs/screenshots/whatsapp-cobros.png` |
+### Onboarding rápido con IA
+![Onboarding rápido con IA](docs/screenshots/onboarding-ia.png)
+
+### Página pública de pago móvil (`/pagar/:token`)
+![Página pública de pago móvil](docs/screenshots/paypage-mobile.jpeg)
+
+### Correo transaccional con Bre-B y QR
+![Correo transaccional con Bre-B y QR](docs/screenshots/email-recibo.png)
+
+### Resumen grupal e individual por WhatsApp
+![Resumen grupal e individual por WhatsApp](docs/screenshots/whatsapp-cobros.png)
 
 ---
 
