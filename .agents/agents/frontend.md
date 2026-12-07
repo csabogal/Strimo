@@ -17,4 +17,5 @@ Eres el especialista **Frontend** del proyecto **Strimo**. Antes de editar UI, l
   - Brand assets en `public/img/`: `strimo-logo.png`, `strimo-wordmark-light.png` (headers/emails/PayPage), `strimo-wordmark-stacked.png` (Login).
   - Siempre incluir variantes `dark:` y `dark:hover:` en cualquier elemento interactivo o `<input type="file">`.
 - **Idempotencia en cliente:** usar `createIdempotencyKey` y `createStablePayloadSignature` (`src/lib/idempotency.ts`) al registrar pagos o enviar reportes en `/pagar/:token`.
+- **Seguridad en cliente y CSP:** validar MIME (`image/jpeg`, `image/jpg`, `image/png`, `image/webp`) y límite de `2 MB` antes de subir QR en `src/hooks/useUserSettings.ts`; cualquier nuevo origen externo de scripts/imágenes/fetch debe ser compatible con la `Content-Security-Policy` de `vercel.json`.
 - **Idioma:** Toda la UI, toasts, labels y placeholders deben estar en español.

@@ -242,7 +242,7 @@ erDiagram
 | `charges` | Cobros mensuales | `status` (`pending`/`paid`), `due_date`, y `last_reminder_at`/`last_reminder_type` para control de recordatorios. |
 | `payment_history` | Historial de pagos | Un registro por cobro pagado, con método y notas. |
 
-**Seguridad:** todas las tablas (`members`, `platforms`, `member_subscriptions`, `charges`, `payment_history`, `user_settings`, `payment_links`) operan con **Row Level Security (RLS) multi-tenant estricto** (`auth.uid() = user_id`). El acceso público para pagos funciona exclusivamente vía el RPC `get_public_payment_details(token)` (`SECURITY DEFINER`) sin exponer correos ni teléfonos.
+**Seguridad:** todas las tablas (`members`, `platforms`, `member_subscriptions`, `charges`, `payment_history`, `user_settings`, `payment_links`, `payment_proofs`, `idempotency_keys`) operan con **Row Level Security (RLS) multi-tenant estricto** (`auth.uid() = user_id`). El acceso público para pagos funciona exclusivamente vía el RPC `get_public_payment_details(token)` (`SECURITY DEFINER`) sin exponer correos ni teléfonos. Adicionalmente (`20261207_01_security_hardening.sql`), el bucket `payment-qr` limita archivos a `2 MB` y MIME de imagen (`jpeg`/`png`/`webp`), `payment_proofs` impide duplicados `pending_review` con `uniq_pending_proof_per_link`, `submit-payment-proof` acota `idempotency_keys` por enlace, `process-reminders` falla en cerrado (`404`) ante `manualChargeId` inválido y `ai-onboarding` aplica regla anti-prompt-injection con tope de `50` miembros y `20` plataformas.
 
 > [!NOTE]
 > `src/lib/database.types.ts` fue regenerado en diciembre de 2026 desde Supabase e incluye todas las tablas, columnas (`user_id`, `last_reminder_at`, `last_reminder_type`) y RPCs (`get_public_payment_details`, `record_charges_payment`).
@@ -479,7 +479,7 @@ Lógica de recordatorios automáticos:
 
 Despliegue en **Vercel** como sitio estático:
 
-- `vercel.json`: build `npm run build`, salida `dist`, framework `vite`, y **rewrite** `/(.*) → /index.html` para soportar rutas del SPA.
+- `vercel.json`: build `npm run build`, salida `dist`, framework `vite`, **rewrite** `/(.*) → /index.html` para rutas del SPA y cabeceras HTTP de seguridad (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 - `vite.config.ts`: plugin React, `server.host = true`.
 - Comandos: `npm run dev`, `npm run build` (`tsc -b && vite build`), `npm run preview`, `npm run lint`.
 

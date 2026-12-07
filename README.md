@@ -2,12 +2,12 @@
   <img src="public/img/strimo-wordmark-light.png" alt="Strimo" height="56" />
 </p>
 
-# Strimo
+# Strimo (`v2.2.0`)
 
 SaaS multi-tenant para gestionar suscripciones compartidas (Netflix, Spotify, HBO MAX, Prime Video, etc.) con división equitativa o por rotación, cobros automáticos en COP, pagos inmediatos con **Bre-B + QR**, recordatorios adaptativos con **IA (Groq)** y notificaciones por **Resend** y **WhatsApp**.
 
 > [!NOTE]
-> Diseñado con enfoque **Mobile-First**, tema dual **Light / Dark** (View Transitions API), PWA instalable en móvil y aislamiento estricto multi-tenant (`auth.uid() = user_id`) en Supabase.
+> Diseñado con enfoque **Mobile-First**, tema dual **Light / Dark** (View Transitions API), PWA instalable en móvil y aislamiento estricto multi-tenant (`auth.uid() = user_id`) en Supabase. Consulta el historial de cambios en [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -88,6 +88,7 @@ npm install
    - `20261205_01_public_payment_history.sql`
    - `20261205_02_payment_proofs_and_savings.sql`
    - `20261205_03_idempotency_keys.sql`
+   - `20261207_01_security_hardening.sql`
 2. Despliega las 4 Edge Functions de `supabase/functions/`:
    - `process-reminders`
    - `generate-group-reminder`
@@ -148,7 +149,7 @@ Strimo/
 │   └── functions/                 # process-reminders, generate-group-reminder, submit-payment-proof, ai-onboarding
 ├── docs/                          # Brand kit, manuales y capturas (docs/screenshots/)
 ├── CLAUDE.md                      # Guía técnica para agentes y desarrolladores
-└── vercel.json                    # Rewrites SPA para Vercel
+└── vercel.json                    # Rewrites SPA y cabeceras de seguridad (CSP) para Vercel
 ```
 
 ---

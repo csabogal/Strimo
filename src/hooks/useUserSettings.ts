@@ -52,7 +52,19 @@ export const useUserSettings = () => {
   const uploadQrMutation = useMutation({
     mutationFn: async (file: File) => {
       if (!user?.id) throw new Error('Sesión no encontrada')
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpeg'
+      const allowedTypes: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/jpg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+      }
+      const ext = allowedTypes[file.type.toLowerCase()]
+      if (!ext) {
+        throw new Error('Formato no permitido. Usa únicamente JPG, PNG o WebP.')
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        throw new Error('La imagen del QR no puede superar los 2 MB.')
+      }
       const path = `${user.id}/qr-breb.${ext}`
 
       const { error: uploadError } = await supabase.storage

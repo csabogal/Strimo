@@ -6,6 +6,8 @@ Este archivo proporciona orientación a Claude Code (claude.ai/code) al trabajar
 
 Strimo es un SaaS para gestionar suscripciones compartidas (Netflix, Spotify, HBO, etc.) entre grupos de personas. Permite dividir costos equitativamente o por rotación, generar cobros mensuales automáticos, rastrear pagos, y enviar recordatorios personalizados por WhatsApp y email usando IA.
 
+**Versión actual:** v2.2.0 (ver `CHANGELOG.md`).
+
 ## Comandos de Desarrollo
 
 ```bash
@@ -86,7 +88,7 @@ src/
 └── index.css                      # Imports Tailwind
 
 supabase/
-├── migrations/                        # Migraciones multi-tenant, redondeo COP, comprobantes e idempotencia
+├── migrations/                        # Migraciones multi-tenant, redondeo COP, comprobantes, idempotencia y hardening
 └── functions/
     ├── process-reminders/             # Recordatorios automáticos + tono por historial + Bre-B/QR
     │   └── index.ts
@@ -251,9 +253,15 @@ CRON_SECRET
 ## Deployment
 
 El proyecto está configurado para deployment en **Vercel**:
-- Archivo `vercel.json` con rewrites para SPA
+- Archivo `vercel.json` con rewrites para SPA y cabeceras de seguridad (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`)
 - Build command: `npm run build`
 - Output directory: `dist`
+
+## Endurecimiento de Seguridad
+
+- **Storage (`payment-qr`):** Bucket restringido a `2 MB` y MIME `image/jpeg`, `image/png`, `image/webp`; validación previa en `src/hooks/useUserSettings.ts`.
+- **Idempotencia y concurrencia (`payment_proofs`):** Índice único parcial `uniq_pending_proof_per_link`; `submit-payment-proof` valida `payment_links` primero, acota `idempotency_keys` a `submit-payment-proof:${link.id}` y mapea `23505` a HTTP `409`.
+- **Fail-closed y límites en Edge Functions:** `process-reminders` responde `404` ante `manualChargeId` inválido; `ai-onboarding` incluye regla anti-prompt-injection y límites de salida (`50` miembros, `20` plataformas).
 
 ## Idioma
 

@@ -720,9 +720,10 @@ Deno.serve(async (req: Request) => {
         triggerQuery = triggerQuery.eq("user_id", authenticatedUserId);
       }
       const { data: triggerCharge } = await triggerQuery.maybeSingle();
-      if (triggerCharge?.member_id) {
-        query = query.eq("member_id", triggerCharge.member_id);
+      if (!triggerCharge?.member_id) {
+        return jsonResponse({ error: "Cobro no encontrado." }, 404);
       }
+      query = query.eq("member_id", triggerCharge.member_id);
     } else if (manualMemberId) {
       query = query.eq("member_id", manualMemberId);
     }

@@ -169,7 +169,20 @@ Deno.serve(async (req: Request) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-  // 0. Guard de idempotencia (patrón SHA-256 request_hash + replay)
+  // 1. Validar payment_link vigente antes de procesar idempotencia
+  const { data: link, error: linkError } = await supabase
+    .from("payment_links")
+    .select("id, user_id, member_id, charge_ids, expires_at")
+    .eq("token", token)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+
+  if (linkError || !link) {
+    return jsonResponse({ error: "Enlace expirado o no válido." }, 404);
+  }
+
+  // 2. Guard de idempotencia acotado por enlace (patrón SHA-256 request_hash + replay)
+  const idempScope = `submit-payment-proof:${link.id}`;
   const cleanBase64ForHash = rawImageBase64
     ? rawImageBase64.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "")
     : "";
@@ -187,7 +200,7 @@ Deno.serve(async (req: Request) => {
     const { data: existingIdemp } = await supabase
       .from("idempotency_keys")
       .select("request_hash, response_status, response_body")
-      .eq("scope", "submit-payment-proof")
+      .eq("scope", idempScope)
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
 
@@ -206,19 +219,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // 1. Validar payment_link vigente
-  const { data: link, error: linkError } = await supabase
-    .from("payment_links")
-    .select("id, user_id, member_id, charge_ids, expires_at")
-    .eq("token", token)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
-
-  if (linkError || !link) {
-    return jsonResponse({ error: "Enlace expirado o no válido." }, 404);
-  }
-
-  // 2. Evitar duplicados mientras haya un comprobante pendiente de revisión para este enlace
+  // 3. Evitar duplicados mientras haya un comprobante pendiente de revisión para este enlace
   const { data: existingPending } = await supabase
     .from("payment_proofs")
     .select("id")
@@ -312,6 +313,9 @@ Deno.serve(async (req: Request) => {
     .single();
 
   if (insertError) {
+    if (insertError.code === "23505") {
+      return jsonResponse({ error: "Ya reportaste un comprobante para este cobro y está en revisión." }, 409);
+    }
     console.error("Error inserting payment_proof:", insertError.message);
     return jsonResponse({ error: "No se pudo registrar el reporte de pago." }, 500);
   }
@@ -347,7 +351,7 @@ Deno.serve(async (req: Request) => {
     await supabase
       .from("idempotency_keys")
       .insert({
-        scope: "submit-payment-proof",
+        scope: idempScope,
         idempotency_key: idempotencyKey,
         user_id: link.user_id,
         request_hash: requestHash,
