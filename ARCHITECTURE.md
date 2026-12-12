@@ -449,8 +449,8 @@ Las mutaciones (crear/editar/eliminar/pagar) usan `invalidateQueries` para refre
 |----------|---------|-------------|
 | `VITE_SUPABASE_URL` | Cliente | Sí |
 | `VITE_SUPABASE_ANON_KEY` | Cliente | Sí |
-| `VITE_GROQ_API_KEY` | Cliente | Sí (para IA de cobranza) |
-| `VITE_RESEND_API_KEY` | Cliente | No (definida, sin uso en cliente) |
+| `VITE_GROQ_API_KEY` | ~~Cliente~~ Eliminada | No — retirada en el refactor 2026-12-05; la IA usa el secret `GROQ_API_KEY` en Edge Functions |
+| `VITE_RESEND_API_KEY` | ~~Cliente~~ Eliminada | No — retirada; Resend usa el secret `RESEND_API_KEY` en Edge Functions |
 | `GROQ_API_KEY`, `RESEND_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Edge Function (secrets) | Sí |
 
 ---
